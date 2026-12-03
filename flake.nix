@@ -1,51 +1,42 @@
 {
-  description = "A Nix-flake-based Node.js development environment";
+  description = "Dev shell with Bun and Node.js LTS";
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/master";
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  };
 
-  outputs =
-    { self, ... }@inputs:
-
+  outputs = { self, nixpkgs }:
     let
-      supportedSystems = [
+      systems = [
         "x86_64-linux"
         "aarch64-linux"
+        "x86_64-darwin"
         "aarch64-darwin"
       ];
-      forEachSupportedSystem =
-        f:
-        inputs.nixpkgs.lib.genAttrs supportedSystems (
-          system:
-          f {
-            inherit system;
-            pkgs = import inputs.nixpkgs {
-              inherit system;
-              overlays = [ inputs.self.overlays.default ];
-            };
-          }
-        );
+      forAllSystems = f:
+        nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
     in
     {
-      overlays.default = final: prev: rec {
-        nodejs = prev.nodejs;
-      };
-
-      devShells = forEachSupportedSystem (
-        { pkgs, system }:
+      devShells = forAllSystems (pkgs:
+        let
+          # Node 26 is the Active LTS line. `pkgs.nodejs` in nixpkgs still
+          # points to nodejs_24 (Maintenance LTS), so pin the version explicitly.
+          nodejs = pkgs.nodejs_26;
+        in
         {
           default = pkgs.mkShell {
-            nativeBuildInputs = with pkgs; [
-              pkg-config
+            packages = [
+              pkgs.bun
+              nodejs
             ];
-            packages = with pkgs; [
-              nodejs_22
-              pnpm
-              self.formatter.${system}
-            ];
-          };
-        }
-      );
 
-      formatter = forEachSupportedSystem ({ pkgs, ... }: pkgs.nixfmt);
+            shellHook = ''
+              echo "bun  $(bun --version)"
+              echo "node $(node --version)"
+            '';
+          };
+        });
+
+      formatter = forAllSystems (pkgs: pkgs.nixfmt-rfc-style);
     };
 }
