@@ -5,7 +5,7 @@
 @theme {
   --font-display: "DM Serif Display", ui-serif, Georgia, serif;
   --font-serif: "Libre Baskerville", ui-serif, Georgia, serif;
-  --color-accent: rgb(180 206 77);
+  --color-accent: rgb(184 212 219);
 }
 
 @layer base {
